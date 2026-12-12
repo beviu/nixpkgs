@@ -2,20 +2,13 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  fetchpatch,
   pkg-config,
-  libuuid,
-  libsodium,
-  libunwind,
-  keyutils,
   kmod,
   liburcu,
+  util-linuxMinimal,
   zlib,
-  libaio,
   zstd,
   lz4,
-  attr,
-  udev,
   fuse3,
   cargo,
   rustc,
@@ -33,37 +26,21 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "bcachefs-tools";
-  version = "1.39.7";
+  version = "1.40.1";
 
   src = fetchFromGitHub {
     owner = "koverstreet";
     repo = "bcachefs-tools";
-    tag = "v${finalAttrs.version}";
-    hash = "sha256-H8uzTohV30NU1wYhr/WXN76g1zDqGEzRE5QZcmcM7Jc=";
+    rev = "9af6e4a36e6d6017130774dfdd8fae0514738d61";
+    hash = "sha256-1OGVqGvRw6GbBH4AxmWVTvxJh4RWZ2utjtOg9ivqJLs=";
   };
-
-  patches = [
-    # Fix build with linux-headers 7.3
-    (fetchpatch {
-      url = "https://github.com/koverstreet/bcachefs-tools/commit/adef3bf68249ac674ddc2cbdfe8c7d0d153e15a8.diff";
-      hash = "sha256-nQsL+1fTQ4ltVyTIwIpO9z9nS66Dtr6WTepBZQ0phL8=";
-    })
-    # Fix build on musl
-    (fetchpatch {
-      url = "https://github.com/koverstreet/bcachefs-tools/commit/81ccf018e0d863447d43362e63a9be96eff081a3.diff";
-      hash = "sha256-82/jWfLM0weBExWD9gcM9lMbMJ3gtkitBkcN20zlRrc=";
-    })
-  ];
 
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (finalAttrs) src;
-    hash = "sha256-4ZStyYaT+6Suup1ue2wFFCTAlnsnEO9WaUJHe47BKXY=";
+    hash = "sha256-H9vyGBAAn+hyNZGLepWuSqdJgeGGNA2KOoKdLsx59yM=";
   };
 
   postPatch = ''
-    substituteInPlace Makefile \
-      --replace-fail "target/release/bcachefs" "target/${stdenv.hostPlatform.rust.rustcTargetSpec}/release/bcachefs"
-
     substituteInPlace src/commands/mount.rs \
       --replace-fail 'std::process::Command::new("modprobe")' 'std::process::Command::new("${lib.getExe' kmod "modprobe"}")'
   '';
@@ -81,17 +58,11 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
-    libaio
-    keyutils
     lz4
-    libsodium
-    libunwind
     liburcu
-    libuuid
+    util-linuxMinimal
     zstd
     zlib
-    attr
-    udev
   ]
   ++ lib.optional fuseSupport fuse3;
 
@@ -109,11 +80,6 @@ stdenv.mkDerivation (finalAttrs: {
 
   enableParallelBuilding = true;
 
-  installFlags = [
-    "install"
-    "install_dkms"
-  ];
-
   env = {
     CARGO_BUILD_TARGET = stdenv.hostPlatform.rust.rustcTargetSpec;
     "CARGO_TARGET_${stdenv.hostPlatform.rust.cargoEnvVarTarget}_LINKER" = "${stdenv.cc.targetPrefix}cc";
@@ -122,11 +88,6 @@ stdenv.mkDerivation (finalAttrs: {
 
   # FIXME: Try enabling this once the default linux kernel is at least 6.7
   doCheck = false; # needs bcachefs module loaded on builder
-
-  preCheck = lib.optionalString (!fuseSupport) ''
-    rm tests/test_fuse.py
-  '';
-  checkFlags = [ "BCACHEFS_TEST_USE_VALGRIND=no" ];
 
   doInstallCheck = true;
   nativeInstallCheckInputs = [
