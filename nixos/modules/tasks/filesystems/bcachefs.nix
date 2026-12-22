@@ -195,12 +195,13 @@ in
       (lib.mkIf ((config.boot.initrd.supportedFilesystems.bcachefs or false) || (bootFs != { })) {
         boot.initrd.availableKernelModules = [
           "bcachefs"
-          "sha256"
         ]
         ++ lib.optionals (config.boot.kernelPackages.kernel.kernelOlder "6.15") [
-          # chacha20 and poly1305 are required only for decryption attempts
-          # kernel 6.15 uses kernel api libraries for poly1305/chacha20: 4bf4b5046de0ef7f9dc50f3a9ef8a6dcda178a6d
-          # kernel 6.16 removes poly1305: ceef731b0e22df80a13d67773ae9afd55a971f9e
+          # 71fbb0b86e719cb84524c7f8904c0c2e5cdc2697 ("bcachefs: use sha256()
+          # instead of crypto_shash API")
+          "sha256"
+          # 4bf4b5046de0ef7f9dc50f3a9ef8a6dcda178a6d ("bcachefs: use library
+          # APIs for ChaCha20 and Poly1305")
           "poly1305"
           "chacha20"
         ];
