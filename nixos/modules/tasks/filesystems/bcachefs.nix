@@ -168,12 +168,9 @@ in
 
         boot.extraModulePackages = [ cfg.modulePackage ];
 
-        systemd = {
-          packages = [ cfg.package ];
-          services = lib.mapAttrs' (mkClevisUnits "") (
-            lib.filterAttrs (n: fs: !utils.fsNeededForBoot fs) clevisFs
-          );
-        };
+        systemd.services = lib.mapAttrs' (mkClevisUnits "") (
+          lib.filterAttrs (n: fs: !utils.fsNeededForBoot fs) clevisFs
+        );
       }
 
       (lib.mkIf (config.boot.initrd.supportedFilesystems.bcachefs or false) {
@@ -195,12 +192,7 @@ in
           "bcachefs" = "${cfg.package}/bin/bcachefs";
           "mount.bcachefs" = "${cfg.package}/bin/mount.bcachefs";
         };
-        boot.initrd.systemd.storePaths = [
-          # Used by the ExecStart= in bcachefs-wait-devices@.service.
-          "${cfg.package}/sbin/bcachefs"
-        ];
 
-        boot.initrd.systemd.packages = [ cfg.package ];
         boot.initrd.systemd.services = lib.mapAttrs' (mkClevisUnits "/sysroot") (
           lib.filterAttrs (n: fs: utils.fsNeededForBoot fs) clevisFs
         );
