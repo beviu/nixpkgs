@@ -962,7 +962,6 @@ let
     makeInstallerTest "clevis-bcachefs${optionalString fallback "-fallback"}" {
       clevisTest = true;
       clevisFallbackTest = fallback;
-      enableOCR = fallback;
       extraInstallerConfig = {
         imports = [ no-zfs-module ];
         boot.supportedFilesystems = [ "bcachefs" ];
@@ -997,8 +996,8 @@ let
         fileSystems."/" = lib.mkForce { device = "/dev/vda3"; fsType = "bcachefs"; };
       '';
       postBootCommands = optionalString fallback ''
-        target.wait_for_text("enter passphrase for")
-        target.send_chars("password\n")
+        target.wait_for_console_text("enter passphrase for")
+        target.send_console("password\n")
       '';
     };
 
@@ -1009,7 +1008,6 @@ let
     makeInstallerTest "clevis-luks${optionalString fallback "-fallback"}" {
       clevisTest = true;
       clevisFallbackTest = fallback;
-      enableOCR = fallback;
       extraInstallerConfig = {
         environment.systemPackages = with pkgs; [ clevis ];
       };
@@ -1036,8 +1034,8 @@ let
         boot.initrd.clevis.devices."crypt-root".secretFile = "/etc/nixos/clevis-secret.jwe";
       '';
       postBootCommands = optionalString fallback ''
-        target.wait_for_text("Please enter")
-        target.send_chars("password\n")
+        target.wait_for_console_text("Please enter")
+        target.send_console("password\n")
       '';
     };
 
@@ -1049,7 +1047,6 @@ let
       clevisTest = true;
       clevisAskpassTest = true;
       clevisFallbackTest = fallback;
-      enableOCR = fallback;
       extraInstallerConfig = {
         environment.systemPackages = with pkgs; [ clevis ];
       };
@@ -1074,7 +1071,7 @@ let
       '';
       postBootCommands = optionalString fallback ''
         target.wait_for_console_text("Please enter passphrase")
-        target.send_chars("password\n")
+        target.send_console("password\n")
       '';
     };
 
@@ -1088,7 +1085,6 @@ let
       {
         clevisTest = true;
         clevisFallbackTest = fallback;
-        enableOCR = fallback;
         extraInstallerConfig = {
           boot.supportedFilesystems = [ "zfs" ];
           networking.hostId = "00000000";
@@ -1138,8 +1134,8 @@ let
             networking.hostId = "00000000";
           '';
         postBootCommands = optionalString fallback ''
-          target.wait_for_text("Enter key for rpool${optionalString (!parentDataset) "/root"}")
-          target.send_chars("password\n")
+          target.wait_for_console_text("Enter key for rpool${optionalString (!parentDataset) "/root"}")
+          target.send_console("password\n")
         '';
       };
 
@@ -1172,14 +1168,13 @@ let
         boot.kernelPackages = pkgs.${kernelAttribute};
       '';
 
-      enableOCR = true;
       postBootCommands = ''
         # Enter it wrong once
-        target.wait_for_text("enter passphrase for ")
-        target.send_chars("wrong\n")
+        target.wait_for_console_text("enter passphrase for ")
+        target.send_console("wrong\n")
         # Then enter it right.
-        target.wait_for_text("enter passphrase for ")
-        target.send_chars("password\n")
+        target.wait_for_console_text("enter passphrase for ")
+        target.send_console("password\n")
       '';
 
       createPartitions = ''
