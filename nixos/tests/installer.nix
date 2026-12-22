@@ -996,7 +996,7 @@ let
         fileSystems."/" = lib.mkForce { device = "/dev/vda3"; fsType = "bcachefs"; };
       '';
       postBootCommands = optionalString fallback ''
-        target.wait_for_console_text("enter passphrase for")
+        target.wait_for_console_text("passphrase for")
         target.send_console("password\n")
       '';
     };
@@ -1170,10 +1170,10 @@ let
 
       postBootCommands = ''
         # Enter it wrong once
-        target.wait_for_console_text("enter passphrase for ")
+        target.wait_for_console_text("passphrase for")
         target.send_console("wrong\n")
         # Then enter it right.
-        target.wait_for_console_text("enter passphrase for ")
+        target.wait_for_console_text("passphrase for")
         target.send_console("password\n")
       '';
 

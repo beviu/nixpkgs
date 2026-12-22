@@ -10,9 +10,7 @@ let
   cfg = config.boot.bcachefs;
   cfgScrub = config.services.bcachefs.autoScrub;
 
-  bootFs = lib.filterAttrs (
-    n: fs: (fs.fsType == "bcachefs") && (utils.fsNeededForBoot fs)
-  ) config.fileSystems;
+  allFs = lib.filterAttrs (n: fs: fs.fsType == "bcachefs") config.fileSystems;
 
   # we need only unlock one device manually, and cannot pass multiple at once
   # remove this adaptation when bcachefs implements mounting by filesystem uuid
@@ -25,7 +23,9 @@ let
     config.boot.initrd.clevis.enable
     && (lib.hasAttr (firstDevice fs) config.boot.initrd.clevis.devices);
 
-  mkUnits =
+  clevisFs = lib.filterAttrs (n: useClevis) allFs;
+
+  mkClevisUnits =
     prefix: name: fs:
     let
       parseTags =
@@ -66,49 +66,33 @@ let
       name = "unlock-bcachefs-${utils.escapeSystemdPath fs.mountPoint}";
       value = {
         description = "Unlock bcachefs for ${fs.mountPoint}";
-        requiredBy = [ mountUnit ];
-        after = [ deviceUnit ] ++ requiredUnits ++ wantedUnits;
+        wantedBy = [ mountUnit ];
         before = [
           mountUnit
-          "shutdown.target"
         ];
         bindsTo = [ deviceUnit ];
         requires = requiredUnits;
         wants = wantedUnits;
+        after = [ deviceUnit ] ++ requiredUnits ++ wantedUnits;
         unitConfig = {
           RequiresMountsFor = requiredMounts;
           WantsMountsFor = wantedMounts;
         };
         conflicts = [ "shutdown.target" ];
         unitConfig.DefaultDependencies = false;
-        serviceConfig = {
-          Type = "oneshot";
-          ExecCondition = "${cfg.package}/bin/bcachefs unlock -c \"${device}\"";
-          Restart = "on-failure";
-          RestartMode = "direct";
-          # Ideally, this service would lock the key on stop.
-          # As is, RemainAfterExit doesn't accomplish anything.
-          RemainAfterExit = true;
-        };
-        script =
+        serviceConfig =
           let
-            unlock = ''${cfg.package}/bin/bcachefs unlock "${device}"'';
-            unlockInteractively = ''${config.boot.initrd.systemd.package}/bin/systemd-ask-password --timeout=0 "enter passphrase for ${name}" | exec ${unlock}'';
+            bcachefs = lib.getExe cfg.package;
+            clevis = lib.getExe config.boot.initrd.clevis.package;
+            escapedDevice = lib.escapeShellArg device;
+            shell = command: "${pkgs.runtimeShell} -c ${utils.escapeSystemdExecArg command}";
           in
-          if useClevis fs then
-            ''
-              if ${config.boot.initrd.clevis.package}/bin/clevis decrypt < "/etc/clevis/${device}.jwe" | ${unlock}
-              then
-                printf "unlocked ${name} using clevis\n"
-              else
-                printf "falling back to interactive unlocking...\n"
-                ${unlockInteractively}
-              fi
-            ''
-          else
-            ''
-              ${unlockInteractively}
-            '';
+          {
+            Type = "oneshot";
+            ExecCondition = shell "! ${bcachefs} unlock -c ${escapedDevice} | grep -q -e 'has no encryption' -e 'is encrypted and unlocked'";
+            ExecStart = shell "${clevis} decrypt < /etc/clevis/${escapedDevice}.jwe | ${bcachefs} unlock ${escapedDevice}";
+            RemainAfterExit = true;
+          };
       };
     };
 in
@@ -186,8 +170,8 @@ in
 
         systemd = {
           packages = [ cfg.package ];
-          services = lib.mapAttrs' (mkUnits "") (
-            lib.filterAttrs (n: fs: (fs.fsType == "bcachefs") && (!utils.fsNeededForBoot fs)) config.fileSystems
+          services = lib.mapAttrs' (mkClevisUnits "") (
+            lib.filterAttrs (n: fs: !utils.fsNeededForBoot fs) clevisFs
           );
         };
       }
@@ -216,7 +200,9 @@ in
         ];
 
         boot.initrd.systemd.packages = [ cfg.package ];
-        boot.initrd.systemd.services = lib.mapAttrs' (mkUnits "/sysroot") bootFs;
+        boot.initrd.systemd.services = lib.mapAttrs' (mkClevisUnits "/sysroot") (
+          lib.filterAttrs (n: fs: utils.fsNeededForBoot fs) clevisFs
+        );
       })
 
       (lib.mkIf (cfgScrub.enable) {
