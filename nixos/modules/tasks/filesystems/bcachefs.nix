@@ -189,8 +189,9 @@ in
           "poly1305"
           "chacha20"
         ];
+
+        # For use in recovery shells.
         boot.initrd.systemd.extraBin = {
-          # do we need this? boot/systemd.nix:566 & boot/systemd/initrd.nix:357
           "bcachefs" = "${cfg.package}/bin/bcachefs";
           "mount.bcachefs" = "${cfg.package}/bin/mount.bcachefs";
         };
