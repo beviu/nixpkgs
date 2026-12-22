@@ -192,7 +192,7 @@ in
         };
       }
 
-      (lib.mkIf ((config.boot.initrd.supportedFilesystems.bcachefs or false) || (bootFs != { })) {
+      (lib.mkIf (config.boot.initrd.supportedFilesystems.bcachefs or false) {
         boot.initrd.availableKernelModules = [
           "bcachefs"
         ]
